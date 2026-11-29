@@ -39,6 +39,20 @@ overlaps that rectangle and returns when the cursor moves clear. Set
 `avoid.cursor = false` to disable this. Visual/Select mode alone does not hide
 the HUD; set `avoid.visual = true` to hide it throughout those modes.
 
+## Native winbar
+
+Set `winbar = "%t%m"` in `setup()` to show the filename and modified flag
+above each eligible split. It uses Neovim's native statusline format (without
+a leading `%!`) and is off by default. It honors the HUD filter and leaves
+existing winbars alone. The winbar stays visible when the floating HUD hides;
+set `lines = {}` to use only the winbar.
+
+For custom multi-section winbars, `require("hud.winbar").fit(parts, fits)`
+chooses text that fits your layout. A part has `text`, optional `short` text,
+and optional `priority` (default 100). It tries short forms before hiding
+parts from lowest priority upward; equal priorities hide from right to left.
+The result preserves the input positions, replacing hidden parts with `""`.
+
 ## API
 
 ```lua

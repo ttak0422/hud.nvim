@@ -85,6 +85,83 @@ local function test(name, callback)
 end
 
 local function run()
+  test("native winbar shortens before hiding lower-priority parts", function()
+    local fit = require("hud.winbar").fit
+    local parts = {
+      { text = "file" },
+      { text = " v3/packages/core", short = " v/p/core", priority = 90 },
+      { text = " 20,1" },
+      { text = " repo" },
+    }
+    local function fit_at(width)
+      return fit(parts, function(values)
+        return vim.fn.strdisplaywidth(table.concat(values)) <= width
+      end)
+    end
+    equal(fit_at(80), { "file", " v3/packages/core", " 20,1", " repo" })
+    equal(fit_at(24), { "file", " v/p/core", " 20,1", " repo" })
+    equal(fit_at(16), { "file", "", " 20,1", " repo" })
+    equal(fit_at(10), { "file", "", " 20,1", "" })
+    equal(fit_at(1), { "file", "", "", "" })
+    equal(fit_at(80)[2], " v3/packages/core")
+  end)
+
+  test("native winbar respects splits, filters, external bars and lifecycle", function()
+    local first, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+    api.nvim_buf_set_name(buf, "100%猫.lua")
+    local allowed = true
+    hud.setup({
+      winbar = "%t%m",
+      lines = { "info" },
+      avoid = { cursor = false },
+      filter = function(ctx)
+        return allowed and vim.bo[ctx.buf].buftype == ""
+      end,
+    })
+    settle()
+    local info = vim.fn.getwininfo(first)[1]
+    equal(info.winbar, 1)
+    equal(api.nvim_eval_statusline(vim.wo[first].winbar, { use_winbar = true, winid = first }).str, "100%猫.lua[+]")
+    equal(api.nvim_win_get_config(floats()[first].win).row, info.winrow)
+    hud.hide()
+    settle()
+    equal(floats(), {})
+    equal(vim.fn.getwininfo(first)[1].winbar, 1)
+    vim.cmd("vnew")
+    local second = api.nvim_get_current_win()
+    settle()
+    equal(vim.fn.getwininfo(second)[1].winbar, 1)
+    vim.bo.buftype = "nofile"
+    hud.refresh()
+    settle()
+    equal(vim.fn.getwininfo(second)[1].winbar, 0)
+    vim.wo[second].winbar = "LOCAL"
+    vim.go.winbar = "GLOBAL"
+    hud.refresh()
+    settle()
+    equal(vim.wo[first].winbar, "GLOBAL")
+    equal(vim.wo[second].winbar, "LOCAL")
+    vim.go.winbar = ""
+    hud.refresh()
+    settle()
+    equal(vim.fn.getwininfo(first)[1].winbar, 1)
+    allowed = false
+    hud.refresh()
+    settle()
+    equal(vim.fn.getwininfo(first)[1].winbar, 0)
+    allowed = true
+    hud.refresh()
+    settle()
+    vim.cmd("tabnew")
+    local other_tab = api.nvim_get_current_win()
+    settle()
+    equal(vim.fn.getwininfo(other_tab)[1].winbar, 1)
+    hud.disable()
+    equal(vim.wo[first].winbar, "")
+    equal(vim.wo[other_tab].winbar, "")
+    equal(vim.wo[second].winbar, "LOCAL")
+  end)
+
   test("source contexts, inactive windows, diagnostics and virtual cursor", function()
     local first, first_buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
     api.nvim_buf_set_lines(first_buf, 0, 1, false, { "\t日本x" })
