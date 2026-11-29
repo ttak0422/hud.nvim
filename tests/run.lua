@@ -85,6 +85,27 @@ local function test(name, callback)
 end
 
 local function run()
+  test("native winbar shortens before hiding lower-priority parts", function()
+    local fit = require("hud.winbar").fit
+    local parts = {
+      { text = "file" },
+      { text = " v3/packages/core", short = " v/p/core", priority = 90 },
+      { text = " 20,1" },
+      { text = " repo" },
+    }
+    local function fit_at(width)
+      return fit(parts, function(values)
+        return vim.fn.strdisplaywidth(table.concat(values)) <= width
+      end)
+    end
+    equal(fit_at(80), { "file", " v3/packages/core", " 20,1", " repo" })
+    equal(fit_at(24), { "file", " v/p/core", " 20,1", " repo" })
+    equal(fit_at(16), { "file", "", " 20,1", " repo" })
+    equal(fit_at(10), { "file", "", " 20,1", "" })
+    equal(fit_at(1), { "file", "", "", "" })
+    equal(fit_at(80)[2], " v3/packages/core")
+  end)
+
   test("native winbar respects splits, filters, external bars and lifecycle", function()
     local first, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
     api.nvim_buf_set_name(buf, "100%猫.lua")
