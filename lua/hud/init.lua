@@ -16,6 +16,10 @@ local entries, warned = {}, {}
 local enabled, hidden, running, pending = false, false, false, false
 local generation, augroup = 0, nil
 local config
+local winbar_format
+-- Empty statusline group: identifies HUD-owned local values even when a
+-- native split inherits the option before its first HUD update.
+local winbar_marker = "%(%)"
 local evaluator = cache.new()
 local line_component
 
@@ -24,6 +28,7 @@ local function defaults()
     lines = { providers.diagnostics(), providers.cursor() },
     position = { row = 0, col = 0 },
     zindex = 30,
+    winbar = false,
     hl = "HudNormal",
     inactive_hl = "HudInactive",
     avoid = { cursor = true, visual = false },
@@ -88,6 +93,12 @@ local function validate(opts)
   end
   if result.filter ~= nil and type(result.filter) ~= "function" then
     error("hud.setup: filter must be a function", 0)
+  end
+  if
+    result.winbar ~= false
+    and (type(result.winbar) ~= "string" or result.winbar == "" or result.winbar:sub(1, 2) == "%!")
+  then
+    error("hud.setup: winbar must be false or a nonempty statusline format (without %!)", 0)
   end
   return vim.deepcopy(result)
 end
@@ -249,9 +260,31 @@ end
 
 local visual_modes = { v = true, V = true, ["\22"] = true, s = true, S = true, ["\19"] = true }
 
+local function sync_winbar(win, allowed)
+  if not winbar_format then
+    return false
+  end
+  local local_opts = { scope = "local", win = win }
+  local current = api.nvim_get_option_value("winbar", local_opts)
+  local desired = allowed and vim.go.winbar == "" and winbar_format or ""
+  if current == desired or (current ~= "" and current ~= winbar_format) then
+    return false
+  end
+  -- A tiny split may not have space for a native bar. Leave it alone until
+  -- a later resize gives it room, without changing other splits.
+  if desired ~= "" and api.nvim_win_get_height(win) < 2 then
+    return false
+  end
+  return pcall(api.nvim_set_option_value, "winbar", desired, local_opts)
+end
+
 local function render(source, focused, mode)
   local info = vim.fn.getwininfo(source)[1]
-  if not info or api.nvim_win_get_config(source).relative ~= "" then
+  if not info then
+    return false
+  end
+  local window = api.nvim_win_get_config(source)
+  if window.relative ~= "" or window.external then
     return false
   end
   local buf = api.nvim_win_get_buf(source)
@@ -275,13 +308,17 @@ local function render(source, focused, mode)
       local ok, result = pcall(config.filter, ctx)
       if not ok then
         warn("filter" .. tostring(config.filter), "filter failed: " .. tostring(result))
-        return false
+        result = false
       end
       if type(result) ~= "boolean" and result ~= nil then
         warn("filter-type", "filter must return a boolean or nil")
-        return false
+        result = false
       end
       allowed = not not result
+    end
+    if sync_winbar(source, allowed) then
+      info = vim.fn.getwininfo(source)[1]
+      ctx.height = info.height
     end
     if not allowed then
       return false
@@ -383,6 +420,12 @@ function M.disable()
   for source in pairs(entries) do
     destroy(source)
   end
+  if winbar_format then
+    for _, win in ipairs(api.nvim_list_wins()) do
+      sync_winbar(win, false)
+    end
+    winbar_format = nil
+  end
   evaluator:clear()
 end
 
@@ -416,6 +459,7 @@ function M.enable()
     return
   end
   config = config or defaults()
+  winbar_format = config.winbar and (winbar_marker .. config.winbar) or nil
   line_component = { provider = config.lines, update = config.lines_update, scope = config.lines_scope }
   evaluator:clear()
   enabled = true

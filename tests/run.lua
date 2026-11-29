@@ -85,6 +85,62 @@ local function test(name, callback)
 end
 
 local function run()
+  test("native winbar respects splits, filters, external bars and lifecycle", function()
+    local first, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+    api.nvim_buf_set_name(buf, "100%猫.lua")
+    local allowed = true
+    hud.setup({
+      winbar = "%t%m",
+      lines = { "info" },
+      avoid = { cursor = false },
+      filter = function(ctx)
+        return allowed and vim.bo[ctx.buf].buftype == ""
+      end,
+    })
+    settle()
+    local info = vim.fn.getwininfo(first)[1]
+    equal(info.winbar, 1)
+    equal(api.nvim_eval_statusline(vim.wo[first].winbar, { use_winbar = true, winid = first }).str, "100%猫.lua[+]")
+    equal(api.nvim_win_get_config(floats()[first].win).row, info.winrow)
+    hud.hide()
+    settle()
+    equal(floats(), {})
+    equal(vim.fn.getwininfo(first)[1].winbar, 1)
+    vim.cmd("vnew")
+    local second = api.nvim_get_current_win()
+    settle()
+    equal(vim.fn.getwininfo(second)[1].winbar, 1)
+    vim.bo.buftype = "nofile"
+    hud.refresh()
+    settle()
+    equal(vim.fn.getwininfo(second)[1].winbar, 0)
+    vim.wo[second].winbar = "LOCAL"
+    vim.go.winbar = "GLOBAL"
+    hud.refresh()
+    settle()
+    equal(vim.wo[first].winbar, "GLOBAL")
+    equal(vim.wo[second].winbar, "LOCAL")
+    vim.go.winbar = ""
+    hud.refresh()
+    settle()
+    equal(vim.fn.getwininfo(first)[1].winbar, 1)
+    allowed = false
+    hud.refresh()
+    settle()
+    equal(vim.fn.getwininfo(first)[1].winbar, 0)
+    allowed = true
+    hud.refresh()
+    settle()
+    vim.cmd("tabnew")
+    local other_tab = api.nvim_get_current_win()
+    settle()
+    equal(vim.fn.getwininfo(other_tab)[1].winbar, 1)
+    hud.disable()
+    equal(vim.wo[first].winbar, "")
+    equal(vim.wo[other_tab].winbar, "")
+    equal(vim.wo[second].winbar, "LOCAL")
+  end)
+
   test("source contexts, inactive windows, diagnostics and virtual cursor", function()
     local first, first_buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
     api.nvim_buf_set_lines(first_buf, 0, 1, false, { "\t日本x" })

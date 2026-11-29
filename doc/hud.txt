@@ -13,6 +13,7 @@ Defaults: >lua
       lines = { providers.diagnostics(), providers.cursor() },
       position = { row = 0, col = 0 },
       zindex = 30,
+      winbar = false,
       hl = "HudNormal",
       inactive_hl = "HudInactive",
       avoid = { cursor = true, visual = false },
@@ -60,8 +61,9 @@ the component and all its children. nil/empty provider output adds no text.
 Rows with no output are removed and later rows move up. This also applies when
 every child of a row is hidden. Use " " for an intentional blank row. Compaction
 precedes width clipping, so a visible row clipped to zero cells keeps its slot.
-All-empty output and lines={} hide the whole HUD. Native statusline formats are
-not expanded: "%l" is literal text. Nesting is limited to 32 levels.
+All-empty output and lines={} hide the floating HUD. Native statusline formats
+are not expanded in these rows: "%l" is literal text. Nesting is limited to
+32 levels.
 
 For example, change both content and row count with focus: >lua
     local status = {
@@ -267,8 +269,8 @@ row resolution. This reduces callback work; it is not a frame-time guarantee.
 Events cover cursor/insert movement, text/diagnostics, modes, focus, splits,
 resize, scroll, tabs, closures, colorschemes and option geometry. VimLeavePre
 releases resources. No timers, polling, processes, mappings, or user commands.
-Source text, options, statusline and winbar are unchanged. Call refresh() for
-custom provider data changes without an associated Neovim event.
+Source text and statusline are unchanged. The native winbar is opt-in;
+see |hud.nvim-winbar|. Call refresh() for custom data changes without an event.
 
 DEVELOPMENT                                                 *hud-development*
 From the repository root: >
@@ -283,5 +285,14 @@ Example: >
     nvim -n -u NONE -i NONE -c 'luafile examples/diagnostics.lua'
 <
 See README.md for a minimal setup example.
+
+
+WINBAR                                                      *hud.nvim-winbar*
+
+Set `winbar = "%t%m"` in setup() for a native per-window filename and
+modified flag. The value is a nonempty |statusline| format (without a leading
+%!); the default is false. It respects filter and does not replace existing
+global or window-local winbars. hide() keeps the native bar in place; disable()
+removes only the bars set by HUD. Set lines = {} for a winbar without floats.
 
 vim:tw=78:ts=8:ft=help:norl:
