@@ -32,7 +32,6 @@ M.events = {
   "BufWinLeave",
   "BufDelete",
   "BufWipeout",
-  "BufModifiedSet",
   "BufWritePost",
   "FileType",
   "WinEnter",
@@ -54,7 +53,12 @@ M.events = {
   "User",
   "ColorScheme",
 }
-local supported = {}
+-- Neovim 0.13 reports modified changes via OptionSet instead.
+M.has_buf_modified_set = vim.fn.exists("##BufModifiedSet") == 1
+if M.has_buf_modified_set then
+  table.insert(M.events, "BufModifiedSet")
+end
+local supported = { BufModifiedSet = true }
 for _, event in ipairs(M.events) do
   supported[event] = true
 end

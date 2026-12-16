@@ -22,6 +22,38 @@ return function(t)
     return { first, second, third }, { buf, buf, api.nvim_get_current_buf() }
   end
 
+  test("modified changes invalidate only the source buffer", function()
+    local wins, bufs = three_windows()
+    local calls = {}
+    hud.setup({
+      lines = {
+        {
+          update = { "BufModifiedSet" },
+          provider = function(ctx)
+            calls[ctx.win] = (calls[ctx.win] or 0) + 1
+            return "modified"
+          end,
+        },
+      },
+    })
+    settle()
+    local before = vim.deepcopy(calls)
+    api.nvim_exec_autocmds("OptionSet", { pattern = "winbar" })
+    settle()
+    equal(calls, before)
+    api.nvim_win_call(wins[1], function()
+      if vim.fn.exists("##BufModifiedSet") == 1 then
+        api.nvim_exec_autocmds("BufModifiedSet", {})
+      else
+        api.nvim_exec_autocmds("OptionSet", { pattern = "modified" })
+      end
+    end)
+    settle()
+    for i, win in ipairs(wins) do
+      equal(calls[win], before[win] + (bufs[i] == bufs[1] and 1 or 0))
+    end
+  end)
+
   test("90 cursor events evaluate only target callbacks and never reread diagnostics", function()
     local wins, bufs = three_windows()
     local calls, gets = {}, {}

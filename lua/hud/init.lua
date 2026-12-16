@@ -449,6 +449,9 @@ local function on_event(event)
         end
       end
     end
+    if not cache.has_buf_modified_set and event.event == "OptionSet" and event.match == "modified" then
+      evaluator:record("BufModifiedSet", event.buf, win)
+    end
     evaluator:record(event.event, event.buf, win)
   end
   schedule()
