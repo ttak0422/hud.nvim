@@ -165,6 +165,7 @@ scope="local" routes dependencies by the event's source:
                 VimResized, OptionSet, FocusGained, FocusLost, User, ColorScheme
 These are the supported event names; others are rejected. scope="global" makes
 every listed event invalidate all window instances, including cursor events.
+On Neovim 0.13+, the BufModifiedSet dependency follows OptionSet modified.
 User listens to all User patterns. Dispatch |:doautocmd| User for external data,
 or call refresh(). Events are recorded before requests coalesce, preserving all
 affected windows/buffers. WinLeave and WinEnter affect the old/new focus windows.

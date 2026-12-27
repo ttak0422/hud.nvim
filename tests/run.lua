@@ -1011,13 +1011,16 @@ local function run()
   end)
 end
 
-local ok, err = xpcall(run, debug.traceback)
-hud.disable()
-vim.notify = original_notify
-if not ok then
-  io.stderr:write(tostring(err) .. "\n")
-  vim.cmd("cquit 1")
-else
-  print(("PASS: %d test groups on Neovim %s"):format(passed, tostring(vim.version())))
-  vim.cmd("qa!")
-end
+-- OptionSet is suppressed while Neovim processes startup commands.
+vim.schedule(function()
+  local ok, err = xpcall(run, debug.traceback)
+  hud.disable()
+  vim.notify = original_notify
+  if not ok then
+    io.stderr:write(tostring(err) .. "\n")
+    vim.cmd("cquit 1")
+  else
+    print(("PASS: %d test groups on Neovim %s"):format(passed, tostring(vim.version())))
+    vim.cmd("qa!")
+  end
+end)

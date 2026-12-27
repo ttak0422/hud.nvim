@@ -449,6 +449,11 @@ local function on_event(event)
         end
       end
     end
+    if not cache.has_buf_modified_set and event.event == "OptionSet" and event.match == "modified" then
+      -- OptionSet can report buf = 0 while the changed buffer is current.
+      local buf = event.buf == 0 and api.nvim_get_current_buf() or event.buf
+      evaluator:record("BufModifiedSet", buf, win)
+    end
     evaluator:record(event.event, event.buf, win)
   end
   schedule()
