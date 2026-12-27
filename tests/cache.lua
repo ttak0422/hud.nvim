@@ -45,7 +45,8 @@ return function(t)
       if vim.fn.exists("##BufModifiedSet") == 1 then
         api.nvim_exec_autocmds("BufModifiedSet", {})
       else
-        api.nvim_exec_autocmds("OptionSet", { pattern = "modified" })
+        -- A real OptionSet reports buf = 0, unlike nvim_exec_autocmds.
+        vim.bo.modified = not vim.bo.modified
       end
     end)
     settle()
